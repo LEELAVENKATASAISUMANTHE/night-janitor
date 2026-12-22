@@ -17,6 +17,12 @@ export interface Config {
   readonly pushBranches: boolean;
   readonly reportPath: string;
   readonly maxOutputTokens: number;
+  readonly maxNewItemsPerScan: number;
+}
+
+function positiveInt(value: string | undefined, fallback: number): number {
+  const parsed = Math.floor(Number(value));
+  return parsed > 0 ? parsed : fallback;
 }
 
 const MINUTE = 60_000;
@@ -44,7 +50,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, root = process.
     maxIdleBackoffMs: minutes(env.MAX_IDLE_BACKOFF_MIN, 15),
     pushBranches: env.PUSH_BRANCHES === "true",
     reportPath: resolve(root, "MORNING_REPORT.md"),
-    maxOutputTokens: Math.floor(Number(env.OMEGA_MAX_OUTPUT_TOKENS)) > 0 ? Math.floor(Number(env.OMEGA_MAX_OUTPUT_TOKENS)) : 4_096
+    maxOutputTokens: positiveInt(env.OMEGA_MAX_OUTPUT_TOKENS, 4_096),
+    maxNewItemsPerScan: positiveInt(env.MAX_NEW_ITEMS_PER_SCAN, 25)
   };
 }
 

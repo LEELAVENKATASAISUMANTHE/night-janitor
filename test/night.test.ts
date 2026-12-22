@@ -60,6 +60,19 @@ describe("night loop", () => {
   });
 });
 
+describe("big repos", () => {
+  it("takes only the most severe new findings per scan and the rest later", async () => {
+    const { ctx, queue, state, config } = await nightHarness();
+    const capped = { ...ctx, config: { ...config, maxNewItemsPerScan: 2 } };
+    const items = [TODO_ITEM, EQEQ_ITEM, FLAKY_ITEM];
+    await scanCycle({ ctx: capped, queue, state, scan: async () => items });
+    expect(ctx.ledger.all().map((entry) => entry.item.id).sort((a, b) => a.localeCompare(b))).toEqual([FLAKY_ITEM.id, EQEQ_ITEM.id].sort((a, b) => a.localeCompare(b)));
+    expect(logText(config.logsDir)).toContain("3 new finding(s); taking the 2 most severe now");
+    await scanCycle({ ctx: capped, queue, state, scan: async () => items });
+    expect(ctx.ledger.get(TODO_ITEM.id)?.outcome).toBe("needs-human");
+  });
+});
+
 describe("re-driving interrupted runs", () => {
   it("continues an open item whose run failed under a new run id, up to a limit", async () => {
     const { ctx, queue, state } = await nightHarness();

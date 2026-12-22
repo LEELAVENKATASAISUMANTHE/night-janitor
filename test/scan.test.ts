@@ -88,6 +88,20 @@ describe("source paths in failure text", () => {
     expect(sources).toContain("--- src/a.js ---\nexport const a = 1;");
     expect(readSources(repo, makeItem({ file: "missing.js", detail: "" }))).toMatch(/no source files/);
   });
+
+  it("brings the code under test along with a failing test", () => {
+    const repo = tempDir();
+    mkdirSync(join(repo, "src"));
+    mkdirSync(join(repo, "test"));
+    writeFileSync(join(repo, "src", "math.js"), "export const average = (v) => 0;\n");
+    writeFileSync(join(repo, "src", "index.js"), "export * from './math.js';\n");
+    writeFileSync(join(repo, "test", "math.test.js"), "import { average } from '../src/math.js';\nimport all from '../src';\nimport x from 'node:test';\n");
+    const item = makeItem({ kind: "failing-test", file: undefined, detail: "location: 'C:\\\\ci\\\\test\\\\math.test.js:5:1'" });
+    const sources = readSources(repo, item);
+    expect(sources).toContain("--- test/math.test.js ---");
+    expect(sources).toContain("--- src/math.js ---\nexport const average");
+    expect(sources).toContain("--- src/index.js ---");
+  });
 });
 
 describe("lint scanner", () => {

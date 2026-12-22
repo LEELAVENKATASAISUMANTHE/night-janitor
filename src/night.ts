@@ -51,7 +51,10 @@ export async function scanCycle(deps: NightDeps): Promise<number> {
   ctx.log.write({ agent: "Scout", status: "scan-started", message: ctx.repo });
   if (deps.pullUpdates) await exec("git pull --ff-only -q", ctx.repo, 120_000);
   const found = await (deps.scan ?? scanRepo)({ repo: ctx.repo, testCmd: ctx.config.testCmd, lintCmd: ctx.config.lintCmd, at: ctx.stamp(), log: ctx.log });
-  const fresh = found.filter((item) => ctx.ledger.get(item.id) === undefined);
+  // On a big repo, take the most severe new findings first; the rest wait for a later scan.
+  const unseen = found.filter((item) => ctx.ledger.get(item.id) === undefined).sort(bySeverity);
+  const fresh = unseen.slice(0, ctx.config.maxNewItemsPerScan);
+  if (unseen.length > fresh.length) ctx.log.write({ agent: "Scout", status: "capped", message: `${unseen.length} new finding(s); taking the ${fresh.length} most severe now, the rest on later scans` });
   const triaged = (await triageInBatches(ctx, fresh)).sort(bySeverity);
   for (const item of triaged) {
     ctx.ledger.discover(item, ctx.stamp());
