@@ -1,0 +1,213 @@
+{
+  "id": "night-janitor-workflow",
+  "name": "Night Janitor Workflow",
+  "description": "An overnight crew that scans a repo for failing tests, lint errors, TODOs and outdated deps, fixes small safe issues on branches, and writes a morning report.",
+  "entryNodeIds": [
+    "input"
+  ],
+  "outputNodeId": "final",
+  "nodes": [
+    {
+      "id": "input",
+      "kind": "input",
+      "label": "User input",
+      "description": "Initial request or multimodal turn.",
+      "config": {
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "request": {
+              "type": "string",
+              "title": "Request",
+              "description": "The request or question for the starter workflow."
+            }
+          },
+          "required": [
+            "request"
+          ]
+        }
+      }
+    },
+    {
+      "id": "agent",
+      "kind": "agent",
+      "label": "Night Janitor",
+      "description": "An overnight crew that scans a repo for failing tests, lint errors, TODOs and outdated deps, fixes small safe issues on branches, and writes a morning report.",
+      "config": {
+        "agent": {
+          "id": "night-janitor",
+          "name": "Night Janitor",
+          "instructions": "Operate as Overnight Crew Agent. User goal: An overnight crew that scans a repo for failing tests, lint errors, TODOs and outdated deps, fixes small safe issues on branches, and writes a morning report. Convert each request into an explicit plan before using tools. Assemble cited context from memory and attached files before making decisions. Prefer deterministic workflow steps for routing, checks, approvals, and finalization. Use tools only when their output is needed and summarize the evidence they return. Escalate or ask for approval before risky, irreversible, external, or policy-sensitive actions. For terminal work, inspect first, edit minimally, run targeted verification, and preserve unrelated user changes.",
+          "model": "echo",
+          "description": "An overnight crew that scans a repo for failing tests, lint errors, TODOs and outdated deps, fixes small safe issues on branches, and writes a morning report.",
+          "modalities": [
+            "text",
+            "file",
+            "event"
+          ],
+          "memory": {
+            "enabled": true,
+            "scopes": [
+              "agent",
+              "workspace",
+              "session"
+            ],
+            "kinds": [
+              "semantic",
+              "procedural",
+              "episodic"
+            ],
+            "topK": 12,
+            "contextBudget": 1800,
+            "writeUserMessages": true,
+            "writeAssistantMessages": true,
+            "tags": [
+              "engineering",
+              "terminal"
+            ]
+          },
+          "learning": {
+            "mode": "supervised",
+            "minConfidence": 0.84,
+            "promoteAfter": 4,
+            "scopes": [
+              "agent",
+              "workspace"
+            ],
+            "reviewRequiredFor": [
+              "safety",
+              "procedure",
+              "code-review"
+            ]
+          },
+          "sandbox": {
+            "mode": "none"
+          },
+          "guardrails": [
+            {
+              "id": "no-secrets",
+              "description": "Never reveal credentials, raw tokens, private keys, or hidden system data.",
+              "severity": "block",
+              "builtin": "secrets"
+            },
+            {
+              "id": "preserve-user-work",
+              "description": "Never revert unrelated user changes or delete unverified files.",
+              "severity": "warn"
+            },
+            {
+              "id": "test-before-finish",
+              "description": "Run relevant verification before declaring completion.",
+              "severity": "warn"
+            }
+          ],
+          "metadata": {
+            "omegaBuilderBrief": {
+              "source": "brief-compiler",
+              "brief": "An overnight crew that scans a repo for failing tests, lint errors, TODOs and outdated deps, fixes small safe issues on branches, and writes a morning report.",
+              "category": "engineering",
+              "signals": [
+                "terminal"
+              ],
+              "tools": [
+                "terminal_exec",
+                "terminal_read",
+                "terminal_write",
+                "terminal_list"
+              ],
+              "skills": [
+                "repo-inspection",
+                "test-driven-debugging"
+              ],
+              "handoffs": [],
+              "recommendedTools": [
+                "terminal_exec",
+                "terminal_read",
+                "terminal_write",
+                "terminal_list"
+              ],
+              "recommendedSkills": [
+                "repo-inspection",
+                "test-driven-debugging"
+              ],
+              "recommendedHandoffs": [],
+              "guardrails": [
+                "no-secrets",
+                "preserve-user-work",
+                "test-before-finish"
+              ]
+            },
+            "omegaInit": {
+              "source": "omega init",
+              "brief": "An overnight crew that scans a repo for failing tests, lint errors, TODOs and outdated deps, fixes small safe issues on branches, and writes a morning report.",
+              "generatedAt": "2026-12-22T17:03:41.950Z",
+              "sandboxMode": "none"
+            },
+            "omegaSchemaVersion": "2026-05-25",
+            "omegaSchemaArtifactKind": "agent_spec"
+          },
+          "tools": [
+            "terminal_exec",
+            "terminal_read",
+            "terminal_write",
+            "terminal_list"
+          ],
+          "skills": [
+            "repo-inspection",
+            "test-driven-debugging"
+          ]
+        }
+      }
+    },
+    {
+      "id": "final",
+      "kind": "output",
+      "label": "Final output",
+      "description": "Stable workflow result returned to callers.",
+      "config": {
+        "inputFrom": "nodes.agent"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "input-agent",
+      "source": "input",
+      "target": "agent",
+      "kind": "next"
+    },
+    {
+      "id": "agent-final",
+      "source": "agent",
+      "target": "final",
+      "kind": "next"
+    }
+  ],
+  "metadata": {
+    "source": "omega-init",
+    "agentId": "night-janitor",
+    "modalities": [
+      "text",
+      "file",
+      "event"
+    ],
+    "tools": [],
+    "skills": [],
+    "handoffs": [],
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "request": {
+          "type": "string",
+          "title": "Request",
+          "description": "The request or question for the starter workflow."
+        }
+      },
+      "required": [
+        "request"
+      ]
+    },
+    "omegaSchemaVersion": "2026-05-25",
+    "omegaSchemaArtifactKind": "workflow"
+  }
+}

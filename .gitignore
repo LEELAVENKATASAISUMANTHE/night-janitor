@@ -1,0 +1,16 @@
+node_modules/
+coverage/
+dist/
+
+# Secrets: never commit keys
+.env
+.env.*
+!.env.example
+
+# Night-run state (durable run store, journals, ledger, worktrees, demo target)
+.omega/
+.night/
+
+# Run logs and the generated report stay local; samples live in docs/
+logs/
+MORNING_REPORT.md

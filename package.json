@@ -1,0 +1,31 @@
+{
+  "name": "night-janitor",
+  "version": "1.0.0",
+  "private": true,
+  "description": "An overnight crew of Omega agents that scans a repo, fixes small safe issues on branches, and writes a morning report.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "start": "node src/cli.ts start",
+    "resume": "node src/cli.ts resume",
+    "report": "node src/cli.ts report",
+    "demo:setup": "node src/cli.ts setup-demo",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "test:plug": "node scripts/pull-the-plug.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@future-agi/omega-core": "1.9.0"
+  },
+  "devDependencies": {
+    "@future-agi/omega": "1.9.0",
+    "@types/node": "^22.15.21",
+    "@vitest/coverage-v8": "^3.2.4",
+    "typescript": "^5.8.3",
+    "vitest": "^3.2.4"
+  }
+}
