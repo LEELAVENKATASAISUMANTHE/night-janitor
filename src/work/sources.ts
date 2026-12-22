@@ -5,16 +5,31 @@ import { safePath } from "./patch.ts";
 
 const MAX_SOURCE_CHARS = 6_000;
 const MAX_FILES = 3;
-const PATH_IN_TEXT = /([\w./-]+\.(?:[cm]?[jt]sx?|py|go|rb))(?::\d+)?/g;
+const SOURCE_EXTENSIONS = [".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".mts", ".cts", ".py", ".go", ".rb"];
+const SOURCE_ROOTS = ["src/", "lib/", "test/", "tests/"];
+const TOKEN_SEPARATORS = /[\s'"()[\]<>,]+/;
+
+/**
+ * Source paths named in free text such as a stack trace, made repo-relative: `C:\repo\src\a.js:5:3`
+ * becomes `src/a.js`. Plain string work, no backtracking regexes.
+ */
+export function pathsInText(text: string): string[] {
+  const paths: string[] = [];
+  for (const token of text.split(TOKEN_SEPARATORS)) {
+    const slashed = token.replaceAll("\\", "/").replace(/^file:\/+/, "");
+    const withoutPosition = slashed.replace(/(:\d+)+$/, "");
+    if (!SOURCE_EXTENSIONS.some((extension) => withoutPosition.endsWith(extension))) continue;
+    const rootAt = Math.min(...SOURCE_ROOTS.map((root) => withoutPosition.indexOf(`/${root}`)).filter((index) => index !== -1));
+    paths.push(Number.isFinite(rootAt) ? withoutPosition.slice(rootAt + 1) : withoutPosition);
+  }
+  return paths;
+}
 
 /** The item's file plus any repo files named in its detail (stack traces), as fenced blocks. */
 export function readSources(repo: string, item: WorkItem): string {
   const candidates = new Set<string>();
   if (item.file) candidates.add(item.file);
-  for (const match of item.detail.matchAll(PATH_IN_TEXT)) {
-    const rel = match[1].replaceAll("\\", "/").replace(/^.*?\/(?=(src|lib|test|tests)\/)/, "");
-    candidates.add(rel);
-  }
+  for (const path of pathsInText(item.detail)) candidates.add(path);
   const blocks: string[] = [];
   for (const file of candidates) {
     if (blocks.length >= MAX_FILES) break;

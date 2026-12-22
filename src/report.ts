@@ -24,7 +24,7 @@ const TIMESTAMP = /^(\S+) \| /;
 
 /** Read the night's log lines (it can span two dated files) and measure them. */
 export function logStats(logsDir: string, sinceIso?: string): LogStats {
-  const files = existsSync(logsDir) ? readdirSync(logsDir).filter((file) => /^run-\d{4}-\d{2}-\d{2}\.log$/.test(file)).sort() : [];
+  const files = existsSync(logsDir) ? readdirSync(logsDir).filter((file) => /^run-\d{4}-\d{2}-\d{2}\.log$/.test(file)).sort((a, b) => a.localeCompare(b)) : [];
   const since = sinceIso ? Date.parse(sinceIso) - 60_000 : 0;
   const lines = files
     .flatMap((file) => readFileSync(join(logsDir, file), "utf8").split("\n"))

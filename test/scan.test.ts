@@ -1,4 +1,4 @@
-import { writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { RunLog } from "../src/log.ts";
@@ -8,7 +8,8 @@ import { scanRepo } from "../src/scan/index.ts";
 import { lintItems, parseEslintJson } from "../src/scan/lint.ts";
 import { classifyTestRuns, parseTap } from "../src/scan/tests.ts";
 import { findTodos } from "../src/scan/todos.ts";
-import { tempDir } from "./helpers.ts";
+import { pathsInText, readSources } from "../src/work/sources.ts";
+import { makeItem, tempDir } from "./helpers.ts";
 import { makeRepo } from "./git-repo.ts";
 
 const AT = "2026-12-22T22:00:00.000+05:30";
@@ -70,6 +71,22 @@ describe("tests scanner", () => {
   it("reports a crashing suite that prints no TAP", () => {
     expect(classifyTestRuns([{ code: 1, output: "SyntaxError: boom" }], AT)).toMatchObject([{ title: "Test suite fails" }]);
     expect(classifyTestRuns([{ code: 0, output: "" }], AT)).toEqual([]);
+  });
+});
+
+describe("source paths in failure text", () => {
+  it("finds repo-relative source paths in stack traces", () => {
+    const text = "at isOne (C:\\repo\\src\\math.js:5:3)\n at file:///home/u/repo/test/math.test.js:9 'lib/x.ts' notes.txt plain.js";
+    expect(pathsInText(text)).toEqual(["src/math.js", "test/math.test.js", "lib/x.ts", "plain.js"]);
+  });
+
+  it("includes the item's file and files from its detail", () => {
+    const repo = tempDir();
+    mkdirSync(join(repo, "src"));
+    writeFileSync(join(repo, "src", "a.js"), "export const a = 1;\n");
+    const sources = readSources(repo, makeItem({ file: undefined, detail: "boom at /ci/build/src/a.js:1:1 and ../../etc/passwd.js" }));
+    expect(sources).toContain("--- src/a.js ---\nexport const a = 1;");
+    expect(readSources(repo, makeItem({ file: "missing.js", detail: "" }))).toMatch(/no source files/);
   });
 });
 

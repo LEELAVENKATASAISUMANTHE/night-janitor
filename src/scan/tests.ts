@@ -7,8 +7,8 @@ export interface TestCase {
   readonly output: string;
 }
 
-const RESULT = /^(\s*)(not ok|ok) \d+(.*)$/i;
 const DIRECTIVE = / # (skip|todo)\b/i;
+const DIGITS = /^\d+/;
 
 interface ResultLine {
   readonly indent: number;
@@ -19,12 +19,17 @@ interface ResultLine {
 
 /** One TAP result line, e.g. `    not ok 2 - subtracts # SKIP`. */
 function parseResultLine(line: string): ResultLine | undefined {
-  const match = RESULT.exec(line);
-  if (!match) return undefined;
-  const rest = match[3];
+  const body = line.trimStart();
+  const lower = body.toLowerCase();
+  const prefix = ["not ok ", "ok "].find((candidate) => lower.startsWith(candidate));
+  if (prefix === undefined) return undefined;
+  const afterPrefix = body.slice(prefix.length);
+  const number = DIGITS.exec(afterPrefix);
+  if (!number) return undefined;
+  const rest = afterPrefix.slice(number[0].length);
   const directive = rest.search(DIRECTIVE);
   const name = (directive === -1 ? rest : rest.slice(0, directive)).trim().replace(/^- /, "");
-  return { indent: match[1].length, ok: match[2].toLowerCase() === "ok", name: name.trim(), skipped: directive !== -1 };
+  return { indent: line.length - body.length, ok: prefix === "ok ", name: name.trim(), skipped: directive !== -1 };
 }
 
 interface RawCase extends TestCase {
