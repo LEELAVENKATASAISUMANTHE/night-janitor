@@ -24,7 +24,7 @@ function newNight(config: Config, repo: string, now: Date): NightState {
 
 async function runNightCommand(ctx: JanitorContext, command: "start" | "resume", ownsClone: boolean): Promise<void> {
   const { config, log } = ctx;
-  log.write({ agent: "Night", status: "preflight", message: await preflightModel(ctx.provider) });
+  log.write({ agent: "Night", status: "preflight", message: await preflightModel(ctx.provider, config.maxOutputTokens) });
   const lockPath = join(config.stateDir, "night.lock");
   const lock = acquireLock(lockPath);
   const states = new NightStateStore(config.stateDir);

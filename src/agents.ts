@@ -1,4 +1,4 @@
-import { agent, createOmega, createProviderFromModel, type ModelProvider, type OmegaApp } from "@future-agi/omega-core";
+import { agent, createOmega, createProviderFromModel, type ModelProvider, type ModelRequest, type OmegaApp } from "@future-agi/omega-core";
 import { offlineModel } from "./offline.ts";
 
 export const AGENT_IDS = { scout: "scout", fixer: "fixer", reviewer: "reviewer", reporter: "reporter" } as const;
@@ -22,10 +22,30 @@ Give the risk level and a one-sentence reason a maintainer can read in the morni
 const REPORTER = `You are the Reporter. You write for a developer reading over morning coffee: plain, specific, no hype.
 Use only the facts you are given. Never invent numbers, branches or issues.`;
 
+/** Default ceiling on generated tokens per call: patches and verdicts are small JSON. */
+export const DEFAULT_MAX_OUTPUT_TOKENS = 4_096;
+
+/**
+ * Cap every request's output tokens. Without a cap a provider may ask for the model's full output
+ * window (131k tokens on some routes), which pay-per-token gateways like OpenRouter reject (HTTP 402)
+ * when the worst case exceeds the account balance. Every other provider field is passed through.
+ */
+export function capOutputTokens(provider: ModelProvider, cap: number): ModelProvider {
+  const capped = (request: ModelRequest): ModelRequest => ({ ...request, maxOutputTokens: Math.min(request.maxOutputTokens ?? cap, cap) });
+  return new Proxy(provider, {
+    get(target, property, receiver) {
+      if (property === "generate") return (request: ModelRequest) => target.generate(capped(request));
+      if (property === "stream" && target.stream) return (request: ModelRequest) => target.stream?.(capped(request));
+      const value: unknown = Reflect.get(target, property, receiver);
+      return typeof value === "function" ? value.bind(target) : value;
+    }
+  });
+}
+
 /** OMEGA_MODEL as "vendor:model"; the key comes from the vendor's env var. "offline:*" needs no key. */
-export function createModelProvider(spec: string): ModelProvider {
+export function createModelProvider(spec: string, maxOutputTokens = DEFAULT_MAX_OUTPUT_TOKENS): ModelProvider {
   if (spec.startsWith("offline:")) return offlineModel(spec);
-  return createProviderFromModel(spec);
+  return capOutputTokens(createProviderFromModel(spec), maxOutputTokens);
 }
 
 /** Thrown when the model can never work tonight (no key, bad key): stop before the night starts. */
@@ -37,21 +57,22 @@ export class ModelSetupError extends Error {
  * One tiny call before the night begins, so a missing or wrong API key fails now, in front of you,
  * not at 2 AM. A transient error (network, overload) is reported but does not block the start.
  */
-export async function preflightModel(provider: ModelProvider): Promise<string> {
+export async function preflightModel(provider: ModelProvider, maxOutputTokens = DEFAULT_MAX_OUTPUT_TOKENS): Promise<string> {
   if (provider.id.startsWith("offline:")) return "offline model: no key needed";
   try {
+    // Ask at the same output ceiling the crew will use, so "not enough credits" (402) shows up now.
     await provider.generate({
       agent: { id: "preflight", name: "Preflight", instructions: "Reply with OK.", model: provider.id },
       messages: [{ role: "user", content: "Reply with OK." }],
       tools: [],
       modalities: ["text"],
-      maxOutputTokens: 16
+      maxOutputTokens
     });
-    return `model ${provider.id} answered`;
+    return `model ${provider.id} answered (output capped at ${maxOutputTokens} tokens per call)`;
   } catch (error) {
     const status = (error as { status?: number }).status;
     const message = error instanceof Error ? error.message : String(error);
-    if (/no api key/i.test(message) || status === 401 || status === 403 || status === 404) throw new ModelSetupError(message);
+    if (/no api key|credits/i.test(message) || [401, 402, 403, 404].includes(status ?? 0)) throw new ModelSetupError(message);
     return `model ${provider.id} preflight failed transiently (${message.slice(0, 120)}); the night will retry`;
   }
 }

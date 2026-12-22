@@ -16,6 +16,7 @@ export interface Config {
   readonly maxIdleBackoffMs: number;
   readonly pushBranches: boolean;
   readonly reportPath: string;
+  readonly maxOutputTokens: number;
 }
 
 const MINUTE = 60_000;
@@ -42,7 +43,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, root = process.
     heartbeatMs: minutes(env.HEARTBEAT_MIN, 5),
     maxIdleBackoffMs: minutes(env.MAX_IDLE_BACKOFF_MIN, 15),
     pushBranches: env.PUSH_BRANCHES === "true",
-    reportPath: resolve(root, "MORNING_REPORT.md")
+    reportPath: resolve(root, "MORNING_REPORT.md"),
+    maxOutputTokens: Math.floor(Number(env.OMEGA_MAX_OUTPUT_TOKENS)) > 0 ? Math.floor(Number(env.OMEGA_MAX_OUTPUT_TOKENS)) : 4_096
   };
 }
 

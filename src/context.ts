@@ -25,7 +25,7 @@ export interface JanitorContext {
 export function createContext(config: Config, repo: string, overrides: Partial<JanitorContext> = {}): JanitorContext {
   const now = overrides.now ?? (() => new Date());
   const log = overrides.log ?? new RunLog(config.logsDir, config.tzOffset, { now, echo: true });
-  const provider = overrides.provider ?? createModelProvider(config.model);
+  const provider = overrides.provider ?? createModelProvider(config.model, config.maxOutputTokens);
   return {
     config,
     repo,

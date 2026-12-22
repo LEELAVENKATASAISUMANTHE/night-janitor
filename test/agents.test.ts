@@ -1,7 +1,7 @@
 import type { ModelProvider } from "@future-agi/omega-core";
 import { functionModel } from "@future-agi/omega-core/testing";
 import { describe, expect, it } from "vitest";
-import { ModelSetupError, createCrewApp, createModelProvider, preflightModel } from "../src/agents.ts";
+import { ModelSetupError, capOutputTokens, createCrewApp, createModelProvider, preflightModel } from "../src/agents.ts";
 import { triageItems } from "../src/crews.ts";
 import { makeItem } from "./helpers.ts";
 
@@ -16,6 +16,24 @@ describe("model setup", () => {
   it("stops before the night on a missing or rejected key", async () => {
     await expect(preflightModel(failing(new Error("No API key for anthropic. Set ANTHROPIC_API_KEY")))).rejects.toBeInstanceOf(ModelSetupError);
     await expect(preflightModel(failing(Object.assign(new Error("unauthorized"), { status: 401 })))).rejects.toBeInstanceOf(ModelSetupError);
+  });
+
+  it("stops before the night when credits cannot cover a call", async () => {
+    const credits = Object.assign(new Error("This request requires more credits, or fewer max_tokens."), { status: 402 });
+    await expect(preflightModel(failing(credits))).rejects.toBeInstanceOf(ModelSetupError);
+  });
+
+  it("caps every call's output tokens and passes the rest of the provider through", async () => {
+    const seen: (number | undefined)[] = [];
+    const inner = functionModel({ id: "test:cap", respond: (request) => { seen.push(request.maxOutputTokens); return "OK"; } });
+    const capped = capOutputTokens(inner, 1000);
+    const request = { agent: { id: "a", name: "a", instructions: "x", model: "test:cap" }, messages: [{ role: "user" as const, content: "hi" }], tools: [], modalities: ["text" as const] };
+    await capped.generate(request);
+    await capped.generate({ ...request, maxOutputTokens: 200 });
+    await capped.generate({ ...request, maxOutputTokens: 131_072 });
+    expect(seen).toEqual([1000, 200, 1000]);
+    expect(capped.id).toBe("test:cap");
+    expect(capped.supports).toEqual(inner.supports);
   });
 
   it("only warns on a transient failure", async () => {
