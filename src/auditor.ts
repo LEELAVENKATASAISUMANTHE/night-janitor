@@ -8,7 +8,7 @@ import { redactSecrets } from "./scan/secrets.ts";
 import type { WorkItem } from "./types.ts";
 
 const AUDITABLE = /\.(js|jsx|mjs|cjs|ts|tsx|mts|cts|vue|svelte|py|rb|php|java|kt|go|rs|c|cc|cpp|h|cs|swift|sh|sql)$/i;
-const TEST_FILE = /(^|\/)(tests?|__tests__|spec|fixtures|examples?)\/|[._-](test|spec)\.\w+$/i;
+const TEST_FILE = /(?:(?:^|\/)(?:tests?|__tests__|spec|fixtures|examples?)\/)|(?:[._-](?:test|spec)\.\w+$)/i;
 /** File names in the order their files are reviewed: access control first, then request and data handling. */
 const PRIORITY = [/auth|login|session|token|jwt|passw|crypt|user|admin|permission|role/i, /api|app\.|route|controller|handler|server|upload|download|file|query|sql|db|exec|config/i];
 const BATCH_CHARS = 24_000;
@@ -79,7 +79,7 @@ export function groundFinding(finding: AuditFinding, files: ReadonlyMap<string, 
   const lines = redactSecrets(file.text).split("\n");
   const matches = lines.flatMap((line, index) => (squash(line).includes(quote) ? [index + 1] : []));
   if (matches.length === 0) return undefined;
-  const line = matches.reduce((best, candidate) => (Math.abs(candidate - finding.line) < Math.abs(best - finding.line) ? candidate : best));
+  const line = matches.reduce((best, candidate) => (Math.abs(candidate - finding.line) < Math.abs(best - finding.line) ? candidate : best), matches[0]);
   return {
     id: itemId("security", file.path, "model-review", finding.cwe, quote),
     kind: "security",
