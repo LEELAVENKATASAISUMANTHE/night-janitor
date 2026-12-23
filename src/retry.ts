@@ -16,8 +16,18 @@ function field(error: unknown, key: string): unknown {
   return typeof error === "object" && error !== null ? (error as Record<string, unknown>)[key] : undefined;
 }
 
+/** A used-up daily allowance: it will not come back within any retry. */
+export function isDailyLimit(error: unknown): boolean {
+  for (let current: unknown = error, depth = 0; current !== undefined && depth < 6; current = field(current, "cause"), depth++) {
+    const message = field(current, "message");
+    if (typeof message === "string" && /per[\s_-]?day/i.test(message)) return true;
+  }
+  return false;
+}
+
 /** Rate limits, provider overload / 5xx, refused requests and network drops are worth another try. */
 export function isRetryable(error: unknown): boolean {
+  if (isDailyLimit(error)) return false;
   for (let current: unknown = error, depth = 0; current !== undefined && depth < 5; current = field(current, "cause"), depth++) {
     const status = field(current, "status");
     if (status === 429 || (typeof status === "number" && status >= 500)) return true;

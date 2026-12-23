@@ -3,9 +3,8 @@ import { join, relative } from "node:path";
 import type { JanitorContext } from "./context.ts";
 import { writeNarrative } from "./crews.ts";
 import type { NightState } from "./night-state.ts";
-import { SEVERITY_ORDER } from "./night.ts";
 import { errorMessage } from "./retry.ts";
-import type { ItemKind, LedgerEntry, Outcome } from "./types.ts";
+import { SEVERITY_BADGE, SEVERITY_ORDER, type ItemKind, type LedgerEntry, type Outcome } from "./types.ts";
 
 export interface LogStats {
   readonly files: string[];
@@ -63,10 +62,10 @@ const KIND_LABEL: Record<ItemKind, string> = {
   "flaky-test": "Flaky tests",
   lint: "Lint errors",
   todo: "TODO / FIXME",
-  "outdated-dep": "Outdated dependencies"
+  "outdated-dep": "Outdated dependencies",
+  "vulnerable-dep": "Vulnerable dependencies",
+  security: "Security findings"
 };
-
-const SEVERITY_BADGE = { high: "🔴 high", medium: "🟠 medium", low: "⚪ low" } as const;
 
 const cell = (text: string | undefined) => (text ?? "").replaceAll("|", "\\|").replaceAll(/\s+/g, " ").trim();
 const where = (entry: LedgerEntry) =>

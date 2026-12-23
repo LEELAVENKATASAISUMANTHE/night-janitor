@@ -18,6 +18,11 @@ export interface Config {
   readonly reportPath: string;
   readonly maxOutputTokens: number;
   readonly maxNewItemsPerScan: number;
+  readonly securityReportPath: string;
+  readonly maxAuditFiles: number;
+  readonly maxAuditCalls: number;
+  readonly accountReportPath: string;
+  readonly accountReportsDir: string;
 }
 
 function positiveInt(value: string | undefined, fallback: number): number {
@@ -51,7 +56,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, root = process.
     pushBranches: env.PUSH_BRANCHES === "true",
     reportPath: resolve(root, "MORNING_REPORT.md"),
     maxOutputTokens: positiveInt(env.OMEGA_MAX_OUTPUT_TOKENS, 4_096),
-    maxNewItemsPerScan: positiveInt(env.MAX_NEW_ITEMS_PER_SCAN, 25)
+    maxNewItemsPerScan: positiveInt(env.MAX_NEW_ITEMS_PER_SCAN, 25),
+    securityReportPath: resolve(root, "SECURITY_REPORT.md"),
+    maxAuditFiles: positiveInt(env.MAX_AUDIT_FILES, 60),
+    maxAuditCalls: positiveInt(env.MAX_AUDIT_CALLS_PER_NIGHT, 100),
+    accountReportPath: resolve(root, "ACCOUNT_SECURITY_REPORT.md"),
+    accountReportsDir: resolve(root, "security-reports")
   };
 }
 

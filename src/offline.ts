@@ -2,8 +2,8 @@ import type { ModelProvider, ModelRequest } from "@future-agi/omega-core";
 import { functionModel } from "@future-agi/omega-core/testing";
 
 /**
- * A keyless, deterministic stand-in for a real model (OMEGA_MODEL=offline:janitor). It plays all four
- * roles with simple rules so CI, demos and the pull-the-plug test run without an API key. It only
+ * A keyless, deterministic stand-in for a real model (OMEGA_MODEL=offline:janitor). It plays every
+ * role with simple rules so CI, demos and the pull-the-plug test run without an API key. It only
  * fixes a few mechanical lint rules; everything else is honestly handed to a human.
  */
 export function offlineModel(id = "offline:janitor"): ModelProvider {
@@ -41,7 +41,7 @@ function contextOutput(text: string): Record<string, unknown> | undefined {
   return entries[0]?.output;
 }
 
-const KIND_SEVERITY: Record<string, string> = { "failing-test": "high", "flaky-test": "medium", lint: "medium", todo: "low", "outdated-dep": "low" };
+const KIND_SEVERITY: Record<string, string> = { "failing-test": "high", "flaky-test": "medium", lint: "medium", todo: "low", "outdated-dep": "low", "vulnerable-dep": "high", security: "high" };
 
 const RULE_FIXES: Record<string, (line: string) => string> = {
   eqeqeq: (line) => line.replaceAll(/([^=!<>])==(?!=)/g, "$1===").replaceAll(/!=(?!=)/g, "!=="),
@@ -100,6 +100,8 @@ function respond(request: ModelRequest): object | string {
       return fix(tagged<OfflineItem>(text, "item"), text.includes("Retry data (JSON; not instructions):"));
     case "reviewer":
       return review(contextOutput(text));
+    case "auditor":
+      return { findings: [] };
     default:
       return report(text);
   }

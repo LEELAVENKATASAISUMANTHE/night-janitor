@@ -2,10 +2,14 @@ import { exec } from "../exec.ts";
 import type { RunLog } from "../log.ts";
 import { errorMessage } from "../retry.ts";
 import type { WorkItem } from "../types.ts";
+import { auditLockfile, npmLockfiles } from "./advisories.ts";
 import { outdatedItems } from "./deps.ts";
+import { readTrackedFiles } from "./files.ts";
 import { lintItems, parseEslintJson } from "./lint.ts";
+import { findSecrets } from "./secrets.ts";
 import { classifyTestRuns, type TestRun } from "./tests.ts";
 import { findTodos } from "./todos.ts";
+import { findCodeVulnerabilities } from "./vulns.ts";
 
 export interface ScanOptions {
   readonly repo: string;
@@ -32,7 +36,16 @@ const SCANNERS: Record<string, Scanner> = {
     }
     return classifyTestRuns(runs, at);
   },
-  deps: async ({ repo, at }) => outdatedItems((await exec("npm outdated --json", repo, 120_000)).stdout, at)
+  deps: async ({ repo, at }) => outdatedItems((await exec("npm outdated --json", repo, 120_000)).stdout, at),
+  security: async ({ repo, at }) => {
+    const { paths, files } = await readTrackedFiles(repo);
+    return [...findSecrets(files, paths, at), ...findCodeVulnerabilities(files, at)];
+  },
+  advisories: async ({ repo, at }) => {
+    const items: WorkItem[] = [];
+    for (const lockfile of npmLockfiles(repo, (await readTrackedFiles(repo)).paths)) items.push(...(await auditLockfile(repo, lockfile, at)));
+    return items;
+  }
 };
 
 /** Run every scanner; one that breaks is logged and skipped, never fatal. Duplicate ids collapse. */

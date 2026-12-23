@@ -2,7 +2,7 @@ import { appendFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { localIso } from "./config.ts";
 
-export type AgentName = "Night" | "Scout" | "Fixer" | "Reviewer" | "Reporter" | "Worker";
+export type AgentName = "Night" | "Scout" | "Fixer" | "Reviewer" | "Reporter" | "Worker" | "Auditor";
 
 export interface LogEntry {
   readonly agent: AgentName;

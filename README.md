@@ -93,10 +93,49 @@ Any Omega vendor works the same way (`anthropic:…` + `ANTHROPIC_API_KEY`, `ope
 | `npm start` | Begin the night run (continues an unfinished night if there is one; `npm start -- --fresh` forces a new one) |
 | `npm run resume` | Restart after a kill: recovers in-flight work and continues from the last checkpoint |
 | `npm run report` | Write `MORNING_REPORT.md` now, from whatever is done so far |
+| `npm run scan -- <repo>` | Security scan of a local path or git URL; writes `SECURITY_REPORT.md` |
+| `npm run scan:account -- <user>` | Security scan of every public repo of a GitHub account |
 | `npm test` | Unit tests (durable steps, idempotency, crash recovery, scanners, report) |
 | `npm run test:plug` | The pull-the-plug test, automated end to end |
 
 Short demo knobs: `NIGHT_DURATION_MIN=10` (end after N minutes instead of at `END_AT`), `DEMO_STEP_DELAY_SEC=5` (pause before each step so you can kill it mid-step), `HEARTBEAT_MIN`, `SCAN_INTERVAL_MIN`.
+
+## Security scan
+
+Point the crew at any repository, a local path or a git URL:
+
+```bash
+npm run scan -- https://github.com/owner/repo
+npm run scan -- ../my-project --static      # no model calls
+```
+
+It writes `SECURITY_REPORT.md`, findings ordered by severity, from four checks:
+
+| Check | Finds |
+| --- | --- |
+| Secrets | committed API keys, tokens, private keys, `.env` files (always redacted in logs, reports and prompts) |
+| Code patterns | eval, shell and SQL injection, HTML injection, unsafe deserialization, disabled TLS checks, weak hashes, workflow injection |
+| Dependencies | known advisories for every `package-lock.json`, via `npm audit` |
+| **Auditor** agent | flaws that need reading the code, such as missing authorisation; a finding is dropped unless the line it quotes exists in the file |
+
+- **The scanned repo's code is never run**: no install, no tests, no scripts. URLs are cloned fresh into `.night/scans/`.
+- **What leaves your machine:** the Auditor sends source files (up to `MAX_AUDIT_FILES`, default 60) to the model in `OMEGA_MODEL`, and `npm audit` sends dependency names and versions to the npm registry. `--static` turns off the first. With an `offline:` model the Auditor is skipped too.
+- The report ends with a **Not checked** section: skipped files, failed checks, other package ecosystems, git history. No findings does not mean no vulnerabilities.
+
+### A whole GitHub account
+
+```bash
+npm run scan:account -- <GitHub username>          # until END_AT, or NIGHT_DURATION_MIN minutes
+npm run scan:account -- <GitHub username> --once   # one pass, then stop
+```
+
+Scans every public repo the account owns, one at a time, then checks for new commits every `SCAN_INTERVAL_MIN` and rescans only what changed. It writes `ACCOUNT_SECURITY_REPORT.md` (worst repo first) and a full report per repo in `security-reports/`.
+
+- Forks, archived and empty repos are skipped and listed as such (`--include-forks` adds forks). No GitHub token is sent to list repos, so private ones are never included.
+- State is saved after each repo: after a kill, run the same command again and it continues, with the original end time. `--fresh` starts over.
+- `MAX_AUDIT_CALLS_PER_NIGHT` (default 100) limits model review calls across all repos; `--static` makes none.
+
+The night run also does the first three checks on every scan. Its security findings always go to a human, never to the Fixer.
 
 ## The pull-the-plug test
 
@@ -113,6 +152,10 @@ NIGHT_DURATION_MIN=15 DEMO_STEP_DELAY_SEC=5 npm run resume
 ```
 
 On resume, look for `resumed | … died mid-run`, then `resumed | checkpoint found: done=[…] interrupted=[…]` and `replayed | skipped finished step(s)` for the interrupted item. The Fixer's `started` line for that item appears only once in the whole log. Then run `git -C .night/sample-target branch` to see one branch per fix.
+
+## Overnight run log
+
+[`runs/account-scan-2026-12-23.log`](runs/account-scan-2026-12-23.log) is the unedited log of one unattended 8-hour account scan (`npm run scan:account`), 00:59 to 08:59 IST on 23 December 2026. It used all 100 of its model calls, hit the free model's daily limit at 02:07, kept going without the model, and picked the reviews up again after the limit reset. Earlier attempts that night, stopped to change models, are not included.
 
 ## Sample morning report
 
@@ -137,15 +180,18 @@ From a short demo night on the sample repo with one restart: [`docs/sample-morni
 
 ```
 src/
-  cli.ts            start | resume | report | setup-demo
-  agents.ts         the four agents, model provider from OMEGA_MODEL, startup preflight
+  cli.ts            start | resume | report | setup-demo | scan
+  agents.ts         the agents, model provider from OMEGA_MODEL, startup preflight
   crews.ts          Scout, Fixer→Reviewer and Reporter crews (defineCrew, context, guardrail, outputSchema)
   offline.ts        keyless deterministic model for CI / demos
   night.ts          the long loop: scan cycles, draining, backoff, heartbeats, re-drive
   report.ts         MORNING_REPORT.md
+  account.ts        security scan of every public repo of a GitHub account
+  security.ts       one-shot security scan and SECURITY_REPORT.md
+  auditor.ts        batches source for the Auditor agent and checks its findings against the files
   durable/queue.ts       DurableRunController + FileDurableRunStore + DurableRunWorker
   durable/item-epoch.ts  per-item journaled steps and crash recovery
-  scan/             todos, lint, tests (failing vs flaky), deps
+  scan/             todos, lint, tests (failing vs flaky), deps, secrets, vulns, advisories
   work/             ledger, patch, policy, git (worktrees, idempotent branches), sources
 test/               unit tests + the kill-mid-step test
 scripts/pull-the-plug.ts

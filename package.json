@@ -12,6 +12,8 @@
     "start": "node src/cli.ts start",
     "resume": "node src/cli.ts resume",
     "report": "node src/cli.ts report",
+    "scan": "node src/cli.ts scan",
+    "scan:account": "node src/cli.ts scan-account",
     "demo:setup": "node src/cli.ts setup-demo",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",

@@ -14,3 +14,6 @@ dist/
 # Run logs and the generated report stay local; samples live in docs/
 logs/
 MORNING_REPORT.md
+SECURITY_REPORT.md
+ACCOUNT_SECURITY_REPORT.md
+security-reports/

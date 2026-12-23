@@ -6,15 +6,16 @@ import { exec } from "./exec.ts";
 import type { NightStateStore } from "./night-state.ts";
 import { errorMessage, sleep as realSleep } from "./retry.ts";
 import { scanRepo } from "./scan/index.ts";
-import type { Severity, WorkItem } from "./types.ts";
+import { SEVERITY_ORDER, type WorkItem } from "./types.ts";
 
-export const SEVERITY_ORDER: Record<Severity, number> = { high: 0, medium: 1, low: 2 };
 const TRIAGE_BATCH = 25;
 const IDLE_START_MS = 60_000;
 
 const NOT_FIXABLE_REASON: Record<string, string> = {
   "flaky-test": "Flaky tests need investigation (timing, shared state, randomness), not a blind patch.",
   "outdated-dep": "Dependency bumps change the lockfile; review the changelog and upgrade deliberately.",
+  "vulnerable-dep": "Upgrading a vulnerable dependency changes the lockfile; review the advisory and upgrade deliberately.",
+  security: "Security findings need a human to confirm the risk and choose the fix.",
   todo: "A TODO/FIXME describes intended work; a human should decide whether to do it.",
   "failing-test": "The Scout judged this failure too broad for a small, safe overnight patch.",
   lint: "The Scout judged this lint finding not safely auto-fixable."
